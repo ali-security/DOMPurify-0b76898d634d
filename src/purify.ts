@@ -3010,28 +3010,22 @@ function createDOMPurify(window: WindowLike = getGlobal()): DOMPurify {
       body = _initDocument('<!---->');
       const scratchDocument = body.ownerDocument;
       importedNode = scratchDocument.importNode(dirty, true);
-      /* An HTML body or html node takes the place of the scratch document's
-         own, so the walk root has a parent as on the string path, and
-         removing it does not throw. Any other root goes through the
-         namespace check below. */
-      const isHtmlElement =
-        importedNode.nodeType === NODE_TYPE.element &&
-        _readNamespaceURI(importedNode) === HTML_NAMESPACE;
+      /* An HTML body or html node replaces the scratch document's own, so
+         the walk root has a parent, as on the string path. */
+      let placeholder = null;
       if (
-        isHtmlElement &&
-        scratchDocument.body &&
-        importedNode.nodeName === 'BODY'
+        importedNode.nodeType === NODE_TYPE.element &&
+        _readNamespaceURI(importedNode) === HTML_NAMESPACE
       ) {
-        scratchDocument.documentElement.replaceChild(
-          importedNode,
-          scratchDocument.body
-        );
-        body = importedNode;
-      } else if (isHtmlElement && importedNode.nodeName === 'HTML') {
-        scratchDocument.replaceChild(
-          importedNode,
-          scratchDocument.documentElement
-        );
+        if (importedNode.nodeName === 'BODY') {
+          placeholder = scratchDocument.body;
+        } else if (importedNode.nodeName === 'HTML') {
+          placeholder = scratchDocument.documentElement;
+        }
+      }
+
+      if (placeholder) {
+        getParentNode(placeholder).replaceChild(importedNode, placeholder);
         body = importedNode;
       } else {
         // eslint-disable-next-line unicorn/prefer-dom-node-append
